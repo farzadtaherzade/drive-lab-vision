@@ -1,5 +1,7 @@
 # Drive Lab Vision
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+
 Drive a 30 × 30 cm simulated rover around a repeatable urban course. Follow a camera frame and a LiDAR scan through the C++ detector to see why the rover turns, slows or stops.
 
 | Start here | What you’ll find |
@@ -24,3 +26,11 @@ From the project directory on Linux, run `./run.sh` with a C++20 compiler and Py
 The white marks are returns from painted ground. Blue dots trace the road surface. Press **Space** and use **Step** to inspect one tenth of a simulated second at a time.
 
 This is a simulation for learning. [PLAN.md](PLAN.md) describes proposed extensions, including C++ training.
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep changes focused and describe what you changed and how you verified it.
+
+## License
+
+Released under the [MIT License](./LICENSE) © 2026 Farzad Taherzade.
