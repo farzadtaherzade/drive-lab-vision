@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101416" />
+    <title>Drive Lab — Practice loop</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 34 32" aria-hidden="true" class="mark">
+          <path d="M3 27 13 5h8a11 11 0 1 1 0 22H12l7-15" stroke-width="3.3" />
+          <path d="m3 16 5-11" stroke="var(--aqua)" stroke-width="3.3" />
+        </svg>
+        Drive Lab
+      </div>
+      <button id="route" title="Choose map">Seed 42</button>
+      <nav id="modes" aria-label="Scene rendering">
+        <button aria-pressed="false" data-mode="Map">Track</button
+        ><button aria-pressed="false" data-mode="Hybrid">
+          <svg viewBox="0 0 24 24">
+            <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+          </svg>
+          3D chase
+        </button>
+        <button class="on" aria-pressed="true" data-mode="Points">
+          <svg viewBox="0 0 24 24" stroke-width="3">
+            <path
+              d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"
+            />
+          </svg>
+          3D LiDAR
+        </button>
+        <button aria-pressed="false" data-mode="Solid">
+          <svg viewBox="0 0 24 24">
+            <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" />
+          </svg>
+          Solid
+        </button>
+      </nav>
+      <div class="runtime">
+        <b id="status">Live</b><span id="engine"></span>
+      </div>
+      <button
+        id="edit"
+        title="Track and sensor settings"
+        aria-label="Track and sensor settings"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+          <circle cx="8.5" cy="7" r="2.5" />
+          <circle cx="15.5" cy="17" r="2.5" />
+        </svg>
+        <span>Settings</span>
+      </button>
+    </header>
+    <main>
+      <section id="scene" aria-label="Vehicle perspective">
+        <div id="instruments" aria-label="Live driving data">
+          <div>
+            <span>Controller</span><strong id="action">Initializing</strong>
+          </div>
+          <div><span>Lane</span><strong id="command">LOST</strong></div>
+          <div><span>Target offset</span><strong id="offset">—</strong></div>
+          <div><span>Path ahead</span><strong id="gap">—</strong></div>
+        </div>
+        <div id="viewport">
+          <button id="shuffle" title="Generate a new track and restart">
+            ↻ New map</button
+          ><canvas
+            id="world"
+            aria-label="Drag to orbit, scroll to zoom"
+          ></canvas>
+          <button id="home" aria-label="Recenter view" title="Recenter view">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="7" />
+              <path d="M2 12h4m12 0h4M12 2v4m0 12v4" />
+              <circle cx="12" cy="12" r="1" />
+            </svg>
+          </button>
+          <div class="legend">
+            <span>Ground</span><span class="ramp"></span><span>Height</span>
+            <span class="paint">Road paint</span>
+          </div>
+          <div class="hint">Drag to orbit <span>·</span> Scroll to zoom</div>
+        </div>
+      </section>
+      <aside>
+        <section id="front">
+          <div class="pane-head">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="6" width="13" height="12" rx="2" />
+              <path d="m16 10 5-3v10l-5-3" />
+            </svg>
+            <h2>Front camera</h2>
+            <h2 lang="fa">دید دوربین خودرو</h2>
+            <button id="export" title="Capture training sample">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 8h4l2-3h6l2 3h4v12H3z" />
+                <circle cx="12" cy="13" r="3.5" /></svg
+              >Capture
+            </button>
+          </div>
+          <div class="detectors">
+            <select id="detector" aria-label="Detection layer">
+              <option value="cv">OpenCV</option>
+              <option value="raw">Raw RGB</option>
+              <option value="yolo">YOLO masks</option>
+              <option value="both">Compare</option>
+            </select>
+            <label
+              title="Live LiDAR on every scan. Limit map and camera updates to 5 Hz and YOLO to 2.5 Hz."
+              ><input type="checkbox" id="quiet" checked /> Quiet</label
+            >
+            <label title="Projected simulator bounds, evaluation only"
+              ><input type="checkbox" id="truth" /> Labels</label
+            >
+            <button id="enlarge" aria-label="Expand camera">⛶</button>
+          </div>
+          <div id="feeds">
+            <canvas id="camera" hidden width="640" height="360"></canvas>
+            <canvas id="scope" width="640" height="360"></canvas>
+            <canvas id="masks" hidden width="640" height="360"></canvas>
+          </div>
+          <div id="backend" role="status"></div>
+        </section>
+        <nav id="panels" aria-label="Data panels">
+          <button aria-controls="plan" aria-pressed="true">Map</button>
+          <button aria-controls="inspect" aria-pressed="false">
+            Telemetry
+          </button>
+          <button aria-controls="tune" aria-pressed="false">Tune</button>
+        </nav>
+        <section id="tune" hidden>
+          <div class="tuneHead">
+            <h2>Live controls</h2>
+            <button id="defaults">Restore defaults</button>
+          </div>
+          <label for="cruise"
+            >Auto speed <output for="cruise"></output
+            ><input
+              type="range"
+              id="cruise"
+              min="0"
+              max="75"
+              step=".1"
+              value="62.4"
+              data-unit="cm/s"
+          /></label>
+          <label for="waitTime"
+            >Stop sign hold <output for="waitTime"></output
+            ><input
+              type="range"
+              id="waitTime"
+              min=".5"
+              max="5"
+              step=".5"
+              value="2"
+              data-unit="s"
+          /></label>
+          <label for="memory"
+            >Scan history <output for="memory"></output
+            ><input
+              type="range"
+              id="memory"
+              min="0"
+              max="7"
+              value="3"
+              data-unit="scans"
+          /></label>
+          <label for="dot"
+            >Point size <output for="dot"></output
+            ><input
+              type="range"
+              id="dot"
+              min="1"
+              max="4"
+              value="1"
+              data-unit="px"
+          /></label>
+          <label
+            >LiDAR layers
+            <select id="liveLayers">
+              <option>16</option>
+              <option>32</option>
+              <option selected>48</option>
+            </select></label
+          >
+        </section>
+        <section id="inspect" lang="fa" dir="rtl" hidden>
+          <dl id="metrics">
+            <dt>زاویهٔ چپ و راست</dt>
+            <dd dir="ltr">—</dd>
+            <dt>انحراف هدف</dt>
+            <dd dir="ltr">—</dd>
+            <dt>جابجایی هدف</dt>
+            <dd dir="ltr">—</dd>
+            <dt>ردیف معتبر چپ و راست</dt>
+            <dd dir="ltr">—</dd>
+            <dt>ردیف حذف‌شده</dt>
+            <dd dir="ltr">—</dd>
+            <dt>فرمان خام</dt>
+            <dd dir="ltr">—</dd>
+            <dt>تکرار متوالی</dt>
+            <dd dir="ltr">—</dd>
+            <dt>فرمان پیشنهادی</dt>
+            <dd dir="ltr">—</dd>
+            <dt>قانون فعال</dt>
+            <dd dir="ltr">—</dd>
+            <dt>مانع روبه‌رو</dt>
+            <dd dir="ltr">—</dd>
+            <dt>اطمینان YOLO</dt>
+            <dd dir="ltr">—</dd>
+            <dt>نقاط لیدار</dt>
+            <dd dir="ltr">—</dd>
+            <dt>موتور تشخیص</dt>
+            <dd dir="ltr">—</dd>
+            <dt>شمارهٔ فریم</dt>
+            <dd dir="ltr">—</dd>
+          </dl>
+        </section>
+        <section id="plan">
+          <div class="pane-head">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M16 10a5 5 0 1 1-6-3m2 5 6-7" />
+              <circle cx="12" cy="12" r="1" />
+            </svg>
+            <h2>Map · 360° LiDAR</h2>
+            <small id="count"></small>
+            <button
+              id="expand"
+              title="Expand LiDAR view"
+              aria-label="Expand LiDAR view"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24">
+                <path class="open" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />
+                <path class="close" d="M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6" />
+              </svg>
+            </button>
+          </div>
+          <canvas id="radar"></canvas>
+          <span id="spec"></span>
+        </section>
+      </aside>
+    </main>
+    <footer>
+      <div class="transport">
+        <button id="reset" title="Restart" aria-label="Restart">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+          </svg>
+        </button>
+        <button id="play" title="Pause (space)" aria-label="Pause">
+          <svg viewBox="0 0 24 24" class="pause-icon">
+            <path stroke-width="4" stroke-linecap="butt" d="M8 5v14m8-14v14" />
+          </svg>
+          <svg viewBox="0 0 24 24" class="play-icon">
+            <path d="M6 4v16l13-8z" fill="currentColor" />
+          </svg>
+        </button>
+        <button
+          id="step"
+          title="Step 0.1 seconds"
+          aria-label="Step 0.1 seconds"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M5 6v12l9-6z" fill="currentColor" />
+            <path d="M18 5v14" />
+          </svg>
+        </button>
+        <output id="time">00:00.0</output>
+        <select id="rate" aria-label="Playback speed">
+          <option>0.25×</option>
+          <option>0.5×</option>
+          <option selected>1×</option>
+          <option>2×</option>
+        </select>
+      </div>
+      <div class="telemetry">
+        <div><span>Speed</span><strong id="speed">0.0</strong> cm/s</div>
+        <div><span>Steering</span><strong id="steer">0°</strong></div>
+        <canvas
+          id="historyPlot"
+          aria-label="Steering history, last twelve seconds"
+        ></canvas>
+      </div>
+      <button
+        id="drive"
+        role="switch"
+        aria-checked="true"
+        title="Switch between autonomous and manual driving"
+      >
+        Autopilot<span></span>
+      </button>
+    </footer>
+    <dialog id="settings">
+      <form method="dialog">
+        <h2>Track & sensors · <span id="layoutName"></span></h2>
+        <label>Urban course<input id="urban" type="checkbox" checked /></label>
+        <label
+          >Moving obstacles<input id="traffic" type="checkbox" checked
+        /></label>
+        <label
+          >Lighting<select id="light">
+            <option value="0">Dusk</option>
+            <option value="1" selected>Day</option>
+            <option value="2">Night</option>
+          </select></label
+        >
+        <canvas
+          id="mini"
+          width="640"
+          height="226"
+          aria-label="Map preview"
+        ></canvas>
+        <label
+          >Map seed<input
+            type="number"
+            id="seed"
+            value="42"
+            min="0"
+            max="999999"
+            step="1"
+            required
+        /></label>
+        <div class="choices">
+          <button type="button" id="practice">Practice (0)</button
+          ><button type="button" id="randomize">Random seed</button>
+        </div>
+        <label
+          >Loop radius (units)<input
+            id="radius"
+            type="number"
+            value="28"
+            min="20"
+            max="60"
+        /></label>
+        <label
+          >Stop line (units)<input
+            id="line"
+            type="number"
+            value="16"
+            min="10"
+            max="23"
+        /></label>
+        <label>Stop sign<input id="sign" type="checkbox" checked /></label>
+        <label>Parked car in lane<input id="obstacle" type="checkbox" /></label>
+        <label
+          >LiDAR layers<select id="layers">
+            <option>16</option>
+            <option>32</option>
+            <option selected>48</option>
+          </select></label
+        >
+        <label
+          >Range (units)<input
+            type="number"
+            id="range"
+            min="15"
+            max="65"
+            value="45"
+        /></label>
+        <label
+          >Noise (± 0.01 unit)<input
+            id="noise"
+            type="number"
+            min="0"
+            max="30"
+            value="0"
+        /></label>
+        <p>
+          Rover 30 × 30 cm · 1 unit = 15 cm<br />Drag to orbit · Scroll to
+          zoom<br />Space pauses · Arrow keys drive manually
+        </p>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button class="on" value="apply">Apply & restart</button>
+      </form>
+    </dialog>
+    <dialog id="capture">
+      <form method="dialog">
+        <h2>Training sample</h2>
+        <p>Raw RGB · 640 × 360 · No overlays</p>
+        <canvas id="sample" width="640" height="360"></canvas>
+        <p id="annotation"></p>
+        <p>
+          <a id="imageFile">Camera PNG</a> · <a id="labels">YOLO label</a> ·
+          <a id="packet">Sensor file</a>
+        </p>
+        <button>Close</button>
+      </form>
+    </dialog>
+    <script src="rover.js"></script>
+    <script src="lane.js"></script>
+    <script src="urban.js"></script>
+    <script src="lab.js"></script>
+  </body>
+</html>

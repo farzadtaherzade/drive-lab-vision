@@ -1,0 +1,9 @@
+brain.so
+__pycache__/
+
+.env
+.env.*
+.venv/
+*.onnx
+*.pt
+*.bin
